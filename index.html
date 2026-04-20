@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gemini 英語發音練習教室</title>
+    <style>
+        :root {
+            --primary: #4285f4;
+            --success: #34a853;
+            --error: #ea4335;
+            --bg: #f8f9fa;
+        }
+        body { font-family: 'Segoe UI', Arial, sans-serif; background: var(--bg); display: flex; justify-content: center; padding: 20px; }
+        .container { background: white; width: 100%; max-width: 600px; padding: 30px; border-radius: 15px; box-shadow: 0 10px 25px rgba(0,0,0,0.1); }
+        h1 { color: var(--primary); text-align: center; }
+        .setup-section { margin-bottom: 20px; text-align: center; }
+        select, button { padding: 10px 15px; border-radius: 8px; border: 1px solid #ddd; font-size: 16px; cursor: pointer; }
+        button { background: var(--primary); color: white; border: none; transition: opacity 0.3s; }
+        button:disabled { background: #ccc; }
+        
+        .quiz-card { border: 2px solid #eee; padding: 20px; border-radius: 12px; margin-top: 20px; display: none; }
+        .difficulty-tag { font-size: 12px; padding: 3px 8px; border-radius: 4px; background: #eee; color: #666; margin-bottom: 10px; display: inline-block; }
+        .sentence-display { font-size: 22px; margin: 15px 0; line-height: 1.5; font-weight: 500; }
+        .word { display: inline-block; margin-right: 5px; transition: color 0.3s; }
+        .correct { color: var(--success); font-weight: bold; }
+        .wrong { color: var(--error); text-decoration: underline; }
+        
+        .controls { display: flex; gap: 10px; margin-top: 20px; }
+        .status { margin-top: 15px; font-style: italic; color: #666; min-height: 24px; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>Gemini 英語口說挑戰</h1>
+    
+    <div class="setup-section">
+        <label for="topic">選擇主題：</label>
+        <select id="topic">
+            <option value="travel">機場與旅遊 (Travel)</option>
+            <option value="restaurant">餐廳點餐 (Dining Out)</option>
+            <option value="business">職場商務 (Business)</option>
+            <option value="shopping">購物消費 (Shopping)</option>
+            <option value="daily">日常生活 (Daily Life)</option>
+            <option value="hotel">飯店住宿 (Hotel)</option>
+            <option value="health">醫療健康 (Health)</option>
+            <option value="hobby">興趣愛好 (Hobbies)</option>
+            <option value="direction">問路交通 (Directions)</option>
+            <option value="weather">天氣與自然 (Weather)</option>
+        </select>
+        <button onclick="startQuiz()">開始練習</button>
+    </div>
+
+    <div id="quizArea" class="quiz-card">
+        <div id="difficulty" class="difficulty-tag"></div>
+        <div id="sentenceDisplay" class="sentence-display"></div>
+        
+        <div class="controls">
+            <button onclick="playDemo()" style="background: #673ab7;">🔊 聽範例</button>
+            <button id="micBtn" onclick="startRecording()" style="background: #db4437;">🎤 開始跟讀</button>
+        </div>
+        
+        <div id="status" class="status"></div>
+        <button id="nextBtn" onclick="nextQuestion()" style="margin-top: 20px; width: 100%; display: none;">下一題</button>
+    </div>
+</div>
+
+<script>
+    // 模擬 Gemini 產生的資料庫（由淺入深）
+    const questionBank = {
+        travel: ["Where is the gate?", "I would like to check in.", "Is there a shuttle to the city?", "Could you tell me where the baggage claim is?", "I need to report a missing suitcase that arrived from London."],
+        restaurant: ["A table for two, please.", "Can I see the menu?", "I am ready to order now.", "Do you have any vegetarian options available?", "Could we have the bill split between the three of us?"],
+        business: ["Nice to meet you.", "Let's start the meeting.", "I will send you the report today.", "We need to schedule a follow-up call next week.", "What are the key performance indicators for this quarterly project?"],
+        // ... 其他主題可依此類推增加
+    };
+
+    let currentTopic = "";
+    let currentIndex = 0;
+    let questions = [];
+
+    const recognition = new (window.SpeechRecognition || window.webkitSpeechRecognition)();
+    recognition.lang = 'en-US';
+    recognition.interimResults = false;
+
+    function startQuiz() {
+        const selectedTopic = document.getElementById('topic').value;
+        // 如果主題沒定義在資料庫，隨機給一組通用的
+        questions = questionBank[selectedTopic] || questionBank['travel'];
+        currentIndex = 0;
+        document.getElementById('quizArea').style.display = 'block';
+        showQuestion();
+    }
+
+    function showQuestion() {
+        const sentence = questions[currentIndex];
+        const display = document.getElementById('sentenceDisplay');
+        const diff = ["入門", "簡單", "中等", "進階", "挑戰"];
+        
+        document.getElementById('difficulty').innerText = `難度：${diff[currentIndex]}`;
+        document.getElementById('status').innerText = "點擊按鈕聽發音或開始練習。";
+        document.getElementById('nextBtn').style.display = 'none';
+        
+        // 將句子拆解成單字，方便後續對比
+        display.innerHTML = sentence.split(' ').map(word => 
+            `<span class="word">${word}</span>`
+        ).join('');
+    }
+
+    function playDemo() {
+        const msg = new SpeechSynthesisUtterance(questions[currentIndex]);
+        msg.lang = 'en-US';
+        msg.rate = 0.9;
+        window.speechSynthesis.speak(msg);
+    }
+
+    function startRecording() {
+        const btn = document.getElementById('micBtn');
+        btn.disabled = true;
+        btn.innerText = "正在聆聽...";
+        document.getElementById('status').innerText = "請說出畫面上的句子...";
+        
+        recognition.start();
+
+        recognition.onresult = (event) => {
+            const transcript = event.results[0][0].transcript.toLowerCase().replace(/[.,!]/g, '');
+            compareSpeech(transcript);
+        };
+
+        recognition.onerror = () => {
+            document.getElementById('status').innerText = "辨識失敗，請再試一次。";
+            btn.disabled = false;
+            btn.innerText = "🎤 開始跟讀";
+        };
+    }
+
+    function compareSpeech(spokenText) {
+        const originalWords = questions[currentIndex].toLowerCase().replace(/[.,!]/g, '').split(' ');
+        const spokenWords = spokenText.split(' ');
+        const wordElements = document.querySelectorAll('.word');
+        
+        let correctCount = 0;
+        
+        originalWords.forEach((word, index) => {
+            if (spokenWords.includes(word)) {
+                wordElements[index].className = 'word correct';
+                correctCount++;
+            } else {
+                wordElements[index].className = 'word wrong';
+            }
+        });
+
+        const accuracy = Math.round((correctCount / originalWords.length) * 100);
+        document.getElementById('status').innerText = `完成！準確度：${accuracy}% (你說了: "${spokenText}")`;
+        document.getElementById('micBtn').disabled = false;
+        document.getElementById('micBtn').innerText = "🎤 重新挑戰";
+        document.getElementById('nextBtn').style.display = 'block';
+    }
+
+    function nextQuestion() {
+        currentIndex++;
+        if (currentIndex < questions.length) {
+            showQuestion();
+        } else {
+            alert("恭喜完成本主題所有練習！");
+            document.getElementById('quizArea').style.display = 'none';
+        }
+    }
+</script>
+
+</body>
+</html>
